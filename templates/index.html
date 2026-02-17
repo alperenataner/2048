@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2048 Ultimate</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        :root {
+            --bg-grad-start: #1a1a2e;
+            --bg-grad-end: #16213e;
+            --grid-bg: #0f3460;
+            --cell-empty: rgba(233, 69, 96, 0.1);
+            --text-light: #edf2f4;
+            --accent-color: #e94560;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--bg-grad-start), var(--bg-grad-end));
+            color: var(--text-light);
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        .main-title {
+            font-size: 60px; font-weight: 800; margin: 0; color: #fff;
+            text-shadow: 0 0 20px rgba(233, 69, 96, 0.7); letter-spacing: 2px;
+        }
+
+        .container-wrapper { width: 450px; max-width: 95vw; position: relative; }
+
+        .header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin: 20px 0; background: rgba(255,255,255,0.05); padding: 15px;
+            border-radius: 15px; backdrop-filter: blur(5px);
+        }
+
+        .score-val { font-size: 32px; font-weight: 800; color: var(--accent-color); }
+        .score-title { font-size: 14px; color: #aaa; font-weight: bold;}
+
+        .btn-group { display: flex; gap: 12px; }
+        button {
+            background: linear-gradient(45deg, #e94560, #ff6b81);
+            color: white; border: none; padding: 12px 18px; border-radius: 10px;
+            font-weight: bold; cursor: pointer; transition: 0.3s;
+            box-shadow: 0 4px 15px rgba(233, 69, 96, 0.4);
+            display: flex; align-items: center; gap: 8px;
+        }
+        button:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(233, 69, 96, 0.6); }
+        button.undo { background: linear-gradient(45deg, #53354a, #903749); box-shadow: 0 4px 15px rgba(83, 53, 74, 0.4); }
+
+        .grid-frame {
+            padding: 15px; background: linear-gradient(145deg, #1e1e2e, #2a2a3a);
+            border-radius: 20px; border: 3px solid rgba(255,255,255,0.1); position: relative;
+        }
+
+        .grid-container {
+            background-color: var(--grid-bg); aspect-ratio: 1/1; padding: 12px;
+            border-radius: 15px; display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        .cell {
+            background-color: var(--cell-empty); border-radius: 10px;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 38px; font-weight: 800; color: #333; position: relative;
+            transition: all 0.15s ease-in-out;
+        }
+
+        /* --- OVERLAY (Kazanma/Kaybetme Ekranı) --- */
+        .overlay {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(22, 33, 62, 0.85); backdrop-filter: blur(8px);
+            border-radius: 20px; z-index: 10;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.5s ease;
+        }
+
+        .overlay.active { opacity: 1; pointer-events: all; }
+
+        .overlay-text {
+            font-size: 50px; font-weight: 900; margin-bottom: 20px; text-align: center;
+        }
+
+        .overlay-btn {
+            font-size: 20px; padding: 15px 30px;
+            background: white; color: #16213e;
+            box-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+
+        /* Kazanma Stili */
+        .win-mode .overlay-text {
+            color: #ffd700;
+            text-shadow: 0 0 10px #ffd700, 0 0 20px #ff8c00;
+            animation: pulse-gold 1.5s infinite;
+        }
+        @keyframes pulse-gold { 50% { text-shadow: 0 0 30px #ffd700, 0 0 50px #ff8c00; transform: scale(1.05); } }
+
+        /* Kaybetme Stili */
+        .lose-mode .overlay-text {
+            color: #ff4757;
+            text-shadow: 0 0 10px #ff4757;
+        }
+
+        /* Tile Colors (Aynı kalıyor, yer tasarrufu için kısalttım) */
+        .new-tile { animation: pop-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes pop-in { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        .val-0 { background: var(--cell-empty); }
+        .val-2 { background: #eee4da; color: #776e65; } .val-4 { background: #ede0c8; color: #776e65; }
+        .val-8 { background: #f2b179; color: white; } .val-16 { background: #f59563; color: white; }
+        .val-32 { background: #f67c5f; color: white; } .val-64 { background: #f65e3b; color: white; box-shadow: 0 0 15px rgba(246, 94, 59, 0.6); }
+        .val-128 { background: #edcf72; color: white; box-shadow: 0 0 20px #edcf72; font-size: 34px; }
+        .val-256 { background: #edcc61; color: white; box-shadow: 0 0 25px #edcc61; font-size: 34px; }
+        .val-512 { background: #edc850; color: white; box-shadow: 0 0 30px #edc850; font-size: 34px; }
+        .val-1024 { background: #edc53f; color: white; box-shadow: 0 0 35px #edc53f; font-size: 30px; }
+        .val-2048 { background: #edc22e; color: white; box-shadow: 0 0 50px gold; font-size: 30px; animation: glow-pulse 2s infinite; }
+        @keyframes glow-pulse { 50% { box-shadow: 0 0 60px gold; } }
+
+    </style>
+</head>
+<body>
+
+    <h1 class="main-title">2048</h1>
+
+    <div class="container-wrapper">
+        <div class="header">
+            <div class="score-box">
+                <div class="score-title">SKOR</div>
+                <div class="score-val" id="score">0</div>
+            </div>
+            <div class="btn-group">
+                <button class="undo" onclick="action('undo')"><i class="fas fa-undo-alt"></i> GERİ</button>
+                <button onclick="action('reset')"><i class="fas fa-sync-alt"></i> YENİLE</button>
+            </div>
+        </div>
+
+        <div class="grid-frame">
+            <div id="overlay" class="overlay">
+                <div id="overlay-msg" class="overlay-text"></div>
+                <button id="overlay-btn" class="overlay-btn" onclick="">DEVAM</button>
+            </div>
+
+            <div class="grid-container" id="grid"></div>
+        </div>
+    </div>
+
+    <script>
+        fetch('/state').then(r => r.json()).then(updateBoard);
+
+        document.addEventListener('keydown', (e) => {
+            const keyMap = { 'ArrowLeft': 'left', 'ArrowRight': 'right', 'ArrowUp': 'up', 'ArrowDown': 'down' };
+            if (keyMap[e.key]) { e.preventDefault(); action('move', keyMap[e.key]); }
+        });
+
+        // Swipe
+        let tX = 0, tY = 0;
+        document.addEventListener('touchstart', e => { tX = e.touches[0].clientX; tY = e.touches[0].clientY; });
+        document.addEventListener('touchend', e => {
+            let dx = e.changedTouches[0].clientX - tX, dy = e.changedTouches[0].clientY - tY;
+            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 30) action('move', dx > 0 ? 'right' : 'left');
+            else if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 30) action('move', dy > 0 ? 'down' : 'up');
+        });
+
+        function action(type, dir=null) {
+            const url = type === 'move' ? '/move' : (type === 'undo' ? '/undo' : (type === 'continue' ? '/continue' : '/reset'));
+            const body = type === 'move' ? JSON.stringify({direction: dir}) : JSON.stringify({});
+            fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: body })
+            .then(r => r.json()).then(updateBoard);
+        }
+
+        function updateBoard(data) {
+            if (!data) return;
+            document.getElementById('score').innerText = data.score;
+            
+            // Grid Güncelleme
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            data.matrix.forEach(row => {
+                row.forEach(val => {
+                    const div = document.createElement('div');
+                    div.className = `cell val-${val} ${val ? 'new-tile' : ''}`;
+                    div.innerText = val === 0 ? '' : val;
+                    grid.appendChild(div);
+                });
+            });
+
+            // DURUM KONTROLÜ (OVERLAY)
+            const overlay = document.getElementById('overlay');
+            const msg = document.getElementById('overlay-msg');
+            const btn = document.getElementById('overlay-btn');
+
+            if (data.status === 'won') {
+                overlay.classList.add('active', 'win-mode');
+                overlay.classList.remove('lose-mode');
+                msg.innerHTML = "TEBRİKLER!<br>KAZANDIN!";
+                btn.innerText = "DEVAM ET";
+                btn.onclick = () => { overlay.classList.remove('active'); action('continue'); };
+                patlatKonfeti(); // Konfeti şovu!
+            } 
+            else if (data.status === 'lost') {
+                overlay.classList.add('active', 'lose-mode');
+                overlay.classList.remove('win-mode');
+                msg.innerHTML = "OYUN BİTTİ!<br>KAYBETTİN";
+                btn.innerText = "TEKRAR OYNA";
+                btn.onclick = () => { overlay.classList.remove('active'); action('reset'); };
+            } 
+            else {
+                overlay.classList.remove('active');
+            }
+        }
+
+        function patlatKonfeti() {
+            var duration = 3 * 1000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
+
+            function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+
+            var interval = setInterval(function() {
+                var timeLeft = animationEnd - Date.now();
+                if (timeLeft <= 0) { return clearInterval(interval); }
+                var particleCount = 50 * (timeLeft / duration);
+                // Ekranın iki tarafından rastgele konfeti fırlat
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+    </script>
+</body>
+</html>
