@@ -39,7 +39,7 @@ Branch'inizi push'layın (git push origin feature/YeniOzellik).
 
 Bir Pull Request açın.
 
-Geliştirici: [Adınız Soyadınız]
+Geliştirici: Mehmet Alperen Ataner
 
 Bu proje eğitim ve portföy amaçlı geliştirilmiştir.
 
